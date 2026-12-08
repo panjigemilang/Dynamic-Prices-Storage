@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Patungan Storage</title>
+<meta name="theme-color" content="#f3f6f8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    /* World: iced tea shared at the table. Glass ground, tea accent. */
+    --ground: oklch(0.972 0.007 230);
+    --surface: oklch(0.995 0.003 230);
+    --sunken: oklch(0.945 0.01 230);
+    --text-1: oklch(0.24 0.02 245);
+    --text-2: oklch(0.44 0.02 245);
+    --text-3: oklch(0.58 0.015 245);
+    --hairline: oklch(0.24 0.02 245 / 0.1);
+    --glass: oklch(0.24 0.02 245 / 0.28);
+    --tea: oklch(0.7 0.15 62);
+    --tea-2: oklch(0.8 0.11 70);
+    --tea-3: oklch(0.87 0.075 78);
+    --tea-deep: oklch(0.47 0.12 50);
+    --on-accent: oklch(0.99 0.01 70);
+    --danger: oklch(0.52 0.18 28);
+    --danger-bg: oklch(0.95 0.03 28);
+    --ok: oklch(0.5 0.11 150);
+
+    --font: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+    /* Shape rule: soft, even corners */
+    --r-control: 10px;
+    --r-button: 14px;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--ground); color: var(--text-1);
+    font-family: var(--font); font-size: 16px; line-height: 1.5;
+    font-variant-numeric: proportional-nums; /* taste-ok: this face widens the tabular period ("19 . 000"); amounts are right-aligned instead */
+  }
+  ::selection { background: var(--tea-3); }
+  :focus-visible { outline: 2px solid var(--tea-deep); outline-offset: 2px; }
+  button, input, select { font: inherit; color: inherit; }
+
+  .app {
+    max-width: 480px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + var(--s5)) 20px calc(env(safe-area-inset-bottom) + 112px);
+  }
+
+  /* Header */
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+  h1 { font-size: 20px; line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+  .top small { color: var(--text-3); font-size: 13px; }
+
+  .tabs {
+    margin-top: var(--s4); display: grid; grid-template-columns: 1fr 1fr; padding: 4px;
+    background: var(--sunken); border-radius: 999px; position: relative;
+  }
+  .tabs button {
+    border: 0; background: transparent; padding: 10px 12px; min-height: 44px; border-radius: 999px;
+    font-weight: 600; font-size: 15px; color: var(--text-2); cursor: pointer; position: relative; z-index: 1;
+    transition: color 200ms var(--ease-out);
+  }
+  .tabs button[aria-selected="true"] { color: var(--text-1); }
+  .tabs .thumb {
+    position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px);
+    background: var(--surface); border-radius: 999px; box-shadow: 0 1px 2px oklch(0.24 0.02 245 / 0.12);
+    transition: transform 240ms var(--ease-move);
+  }
+  .tabs[data-active="icloud"] .thumb { transform: translateX(100%); }
+
+  /* Plan row */
+  .plan { margin-top: var(--s5); }
+  .label { font-size: 13px; color: var(--text-2); font-weight: 500; margin: 0 0 var(--s2); }
+  .chips { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px 2px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; border: 1px solid var(--hairline); background: var(--surface); border-radius: 999px;
+    padding: 8px 14px; min-height: 44px; font-size: 14px; font-weight: 500; cursor: pointer; text-align: left;
+    line-height: 1.2; transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out);
+  }
+  .chip span { display: block; font-size: 12px; color: var(--text-3); font-weight: 400; }
+  .chip[aria-pressed="true"] { background: var(--text-1); color: var(--surface); border-color: var(--text-1); }
+  .chip[aria-pressed="true"] span { color: oklch(0.85 0.01 245); }
+
+  .price-row { display: flex; gap: var(--s3); margin-top: var(--s3); align-items: stretch; }
+  .field {
+    display: flex; align-items: center; gap: var(--s2); background: var(--surface);
+    border: 1px solid var(--hairline); border-radius: var(--r-control); padding: 0 12px; min-height: 48px;
+  }
+  .field:focus-within { border-color: var(--tea-deep); }
+  .field input { border: 0; background: transparent; outline: none; width: 100%; min-width: 0; font-size: 16px; font-weight: 600; }
+  .field .pre { color: var(--text-3); font-size: 14px; }
+  .price-row .field { flex: 1; }
+  .cap-note { font-size: 13px; color: var(--text-3); margin: var(--s2) 0 0; }
+
+  /* The prize */
+  .result { margin-top: var(--s6); }
+  .you-pay { font-size: 14px; color: var(--text-2); margin: 0; }
+  .figure { font-size: 48px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; margin: 6px 0 0; }
+  .figure .cur { font-size: 22px; font-weight: 600; letter-spacing: 0; color: var(--text-2); margin-right: 4px; vertical-align: 0.55em; }
+  .compare { margin: var(--s2) 0 0; font-size: 14px; color: var(--text-2); }
+  .compare b { color: var(--ok); font-weight: 600; }
+  .compare b.warn { color: var(--danger); }
+
+  /* Jug */
+  /* Stacked bar: plan capacity left to right, one segment per person, empty track = unused */
+  .bar-wrap { margin-top: var(--s5); position: relative; }
+  .seg-bar { cursor: pointer; }
+  .seg-bar.free { flex: 1; background: transparent; border-right: 0; }
+  .bar.hovering .seg-bar:not(.on):not(.free) { opacity: 0.45; }
+  .seg-bar { transition: width 420ms var(--ease-out), opacity 150ms var(--ease-out); }
+  .tip {
+    position: absolute; bottom: calc(100% - 0px); left: 0; z-index: 5; pointer-events: none;
+    background: var(--text-1); color: var(--surface); border-radius: 10px; padding: 8px 12px;
+    font-size: 13px; line-height: 1.35; white-space: nowrap; box-shadow: 0 6px 16px oklch(0.24 0.02 245 / 0.18);
+    opacity: 0; transform: translateY(4px); transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
+  .tip.show { opacity: 1; transform: translateY(0); }
+  .tip b { display: block; font-size: 14px; font-weight: 700; }
+  .tip span { color: oklch(0.82 0.01 245); }
+  .tip .tip-amt { color: var(--tea-2); font-weight: 700; }
+  .tip::after { content: ""; position: absolute; top: 100%; left: var(--arrow, 50%); transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--text-1); }
+  .bar { position: relative; display: flex; height: 44px; border-radius: 10px; overflow: hidden; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .seg-bar { height: 100%; flex: none; border-right: 2px solid var(--ground); transition: width 420ms var(--ease-out); }
+  .seg-bar:last-child { border-right: 0; }
+  .axis { position: relative; height: 22px; margin-top: 6px; }
+  .axis .t { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; color: var(--text-3); white-space: nowrap; }
+  .axis .t::before { content: ""; position: absolute; left: 50%; top: -6px; height: 4px; border-left: 1px solid var(--glass); }
+  .axis .t.first { transform: none; }
+  .axis .t.first::before { left: 0; }
+  .axis .t.last { transform: translateX(-100%); }
+  .axis .t.last::before { left: auto; right: 0; }
+  .legend { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+  .legend li { display: flex; align-items: center; gap: var(--s3); padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+  .legend li:last-child { border-bottom: 0; }
+  .legend .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .legend .who { flex: 1; min-width: 0; }
+  .legend .nm { display: block; font-weight: 600; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .legend .gb { display: block; font-size: 13px; color: var(--text-3); line-height: 1.3; }
+  .legend .amt { font-weight: 700; font-size: 17px; white-space: nowrap; }
+  .legend .amt small { font-size: 12px; font-weight: 500; color: var(--text-3); margin-right: 3px; }
+  .legend .free .nm { color: var(--text-3); font-weight: 500; }
+  .legend .free .sw { background: var(--sunken); box-shadow: inset 0 0 0 1px var(--glass); }
+
+  /* Settings */
+  section { margin-top: var(--s7); }
+  h2 { font-size: 17px; margin: 0 0 var(--s3); font-weight: 700; letter-spacing: -0.005em; }
+  .seg { display: inline-grid; grid-auto-flow: column; background: var(--sunken); padding: 3px; border-radius: 999px; }
+  .seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; min-height: 40px; font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text-1); box-shadow: 0 1px 2px oklch(0.24 0.02 245 / 0.12); }
+  .opts { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s5); }
+  .opts .label { margin-bottom: 6px; }
+
+  /* Members */
+  .members { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
+  .member { display: grid; grid-template-columns: 1fr 112px 44px; gap: var(--s2); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--hairline); }
+  .member .name { border: 0; background: transparent; font-weight: 600; font-size: 16px; padding: 10px 0; min-width: 0; width: 100%; outline: none; border-bottom: 1px dashed transparent; }
+  .member .name:focus { border-bottom-color: var(--tea-deep); }
+  .member .you { font-size: 11px; font-weight: 600; color: var(--tea-deep); background: oklch(0.93 0.05 70); border-radius: 4px; padding: 1px 6px; margin-left: 2px; }
+  .member .namecell { display: flex; align-items: center; min-width: 0; }
+  .usage { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-control); min-height: 44px; padding-left: 10px; }
+  .usage:focus-within { border-color: var(--tea-deep); }
+  .usage input { border: 0; background: transparent; width: 100%; min-width: 0; outline: none; font-weight: 600; text-align: right; }
+  .usage select { border: 0; background: transparent; font-size: 13px; color: var(--text-2); padding: 0 6px 0 4px; min-height: 42px; cursor: pointer; }
+  .icon-btn { width: 44px; height: 44px; border: 0; background: transparent; border-radius: var(--r-control); color: var(--text-3); cursor: pointer; display: grid; place-items: center; }
+  .icon-btn:hover { background: var(--sunken); color: var(--text-1); }
+  .icon-btn:disabled { visibility: hidden; }
+  .add {
+    margin-top: var(--s3); width: 100%; min-height: 48px; border: 1.5px dashed var(--glass); background: transparent;
+    border-radius: var(--r-control); font-weight: 600; color: var(--text-2); cursor: pointer;
+  }
+  .add:hover:not(:disabled) { border-color: var(--text-2); color: var(--text-1); }
+  .add:disabled { cursor: not-allowed; opacity: 0.7; }
+  .hint { font-size: 13px; color: var(--text-3); margin: var(--s2) 0 0; }
+  .alert { margin-top: var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-control); background: var(--danger-bg); color: var(--danger); font-size: 14px; display: none; }
+  .alert.show { display: block; }
+
+  /* Benefits */
+  .benefits { list-style: none; margin: 0; padding: 0; }
+  .benefits li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--hairline); }
+  .benefits li:first-child { border-top: 1px solid var(--hairline); }
+  .benefits b { font-weight: 600; font-size: 15px; }
+  .benefits p { grid-column: 1; margin: 0; font-size: 14px; color: var(--text-2); line-height: 1.45; text-wrap: pretty; }
+  .who-gets { grid-row: 1 / span 2; grid-column: 2; align-self: start; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+  .who-gets.all { background: oklch(0.94 0.04 150); color: var(--ok); }
+  .who-gets.adult { background: oklch(0.94 0.05 75); color: var(--tea-deep); }
+  .who-gets.owner { background: var(--sunken); color: var(--text-2); }
+  .src { font-size: 13px; color: var(--text-3); margin: var(--s3) 0 0; }
+  .src a { color: var(--text-2); }
+
+  /* Anchor */
+  .dock {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 20px calc(env(safe-area-inset-bottom) + 12px);
+    background: linear-gradient(to top, var(--ground) 70%, oklch(0.972 0.007 230 / 0));
+  }
+  .dock-in { max-width: 440px; margin: 0 auto; }
+  .primary {
+    width: 100%; min-height: 56px; border: 0; border-radius: var(--r-button); background: var(--tea-deep); color: var(--on-accent);
+    font-weight: 700; font-size: 16px; cursor: pointer; transition: transform 120ms var(--ease-out), background 150ms var(--ease-out);
+  }
+  .primary:active { transform: scale(0.98); }
+  .primary:disabled { background: var(--text-3); cursor: not-allowed; }
+  .dock-in { display: flex; gap: var(--s2); }
+  .dock-in .primary { flex: 1; }
+  .secondary {
+    flex: none; min-height: 56px; padding: 0 18px; border-radius: var(--r-button); cursor: pointer;
+    border: 1.5px solid var(--glass); background: var(--surface); color: var(--text-1); font-weight: 600; font-size: 15px;
+  }
+  .secondary:active { transform: scale(0.98); }
+
+  /* Shared (view-only) mode */
+  .shared { margin-top: var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-control); background: var(--sunken); }
+  .shared p { margin: 0; }
+  .shared .k { font-size: 13px; color: var(--text-2); font-weight: 500; }
+  .shared .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+  body.viewing .tabs, body.viewing .plan, body.viewing #sec-members, body.viewing #sec-split .opts, body.viewing #members-count { display: none; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translate(-50%, 12px); opacity: 0;
+    background: var(--text-1); color: var(--surface); padding: 10px 16px; border-radius: 10px; font-size: 14px; pointer-events: none;
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); max-width: calc(100% - 40px);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (min-width: 768px) {
+    .app { padding-top: var(--s7); }
+    .figure { font-size: 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 1ms !important; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <h1>Patungan storage</h1>
+    <small id="members-count"></small>
+  </header>
+
+  <div class="shared" id="shared" hidden>
+    <p class="k">Shared split · view only</p>
+    <p class="v" id="shared-plan"></p>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Provider" id="tabs" data-active="google">
+    <span class="thumb" aria-hidden="true"></span>
+    <button role="tab" aria-selected="true" data-provider="google">Google AI</button>
+    <button role="tab" aria-selected="false" data-provider="icloud">iCloud+</button>
+  </div>
+
+  <div class="plan">
+    <p class="label" id="plan-label">Plan</p>
+    <div class="chips" id="plans" role="group" aria-labelledby="plan-label"></div>
+    <div class="price-row">
+      <label class="field">
+        <span class="pre">Rp</span>
+        <input id="price" inputmode="numeric" autocomplete="off" aria-label="Monthly price in rupiah">
+        <span class="pre">/mo</span>
+      </label>
+    </div>
+    <p class="cap-note" id="cap-note"></p>
+  </div>
+
+  <div class="result" aria-live="polite">
+    <p class="you-pay" id="you-label">You pay</p>
+    <p class="figure"><span class="cur">Rp</span><span id="you-amount">0</span></p>
+    <p class="compare" id="compare"></p>
+
+    <div class="bar-wrap">
+      <div class="tip" id="tip" role="tooltip"></div>
+      <div class="bar" id="bar" role="img"></div>
+      <div class="axis" id="axis" aria-hidden="true"></div>
+      <ul class="legend" id="legend"></ul>
+    </div>
+    <div class="alert" id="alert" role="alert"></div>
+  </div>
+
+  <section id="sec-members">
+    <h2>Who's sharing</h2>
+    <ul class="members" id="members"></ul>
+    <button class="add" id="add">Add a member</button>
+    <p class="hint" id="limit-hint"></p>
+  </section>
+
+  <section id="sec-split">
+    <h2>How to split</h2>
+    <div class="opts">
+      <div>
+        <p class="label">Split by</p>
+        <div class="seg" id="mode" role="group" aria-label="Split by">
+          <button data-v="usage" aria-pressed="true">Storage used</button>
+          <button data-v="equal" aria-pressed="false">Equal</button>
+        </div>
+      </div>
+      <div>
+        <p class="label">Round to</p>
+        <div class="seg" id="round" role="group" aria-label="Round to">
+          <button data-v="1000" aria-pressed="true">Rp 1.000</button>
+          <button data-v="500" aria-pressed="false">Rp 500</button>
+          <button data-v="1" aria-pressed="false">Exact</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint" id="mode-hint"></p>
+  </section>
+
+  <section>
+    <h2 id="benefits-title">What the family gets</h2>
+    <ul class="benefits" id="benefits"></ul>
+    <p class="src" id="benefits-src"></p>
+  </section>
+</main>
+
+<div class="dock"><div class="dock-in">
+  <button class="secondary" id="copy">Copy text</button>
+  <button class="primary" id="share">Share link</button>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const GB_PER_TB = 1024;
+
+const PROVIDERS = {
+  google: {
+    name: "Google AI",
+    maxMembers: 6,
+    limitText: "Google family groups hold you plus 5 others.",
+    plans: [
+      { id: "pro", name: "AI Pro", cap: 5 * GB_PER_TB, price: 349000 },
+      { id: "ultra", name: "AI Ultra", cap: 30 * GB_PER_TB, price: 1579000 },
+    ],
+    defaultPlan: "pro",
+    benefits: [
+      { t: "5 TB shared storage", d: "One pool across Drive, Gmail and Photos. Everyone's files stay private.", w: "all" },
+      { t: "Gemini app, higher limits", d: "Access to the Pro model, longer context and more daily use than free.", w: "all" },
+      { t: "Gemini Notebook", d: "Formerly NotebookLM. More notebooks, sources and audio overviews.", w: "all" },
+      { t: "Antigravity", d: "Google's agent-first coding IDE with higher model limits. Limits are pooled across the family.", w: "adult" },
+      { t: "Flow", d: "AI filmmaking with Veo video models. Monthly credits are pooled across the family.", w: "adult" },
+      { t: "Deep Research and Gemini in Gmail, Docs", d: "Research reports and Gemini inside Workspace apps.", w: "adult" },
+      { t: "Jules and Developer Program perks", d: "Higher Jules coding-agent limits and Google Developer Program premium. Not confirmed as shared.", w: "owner" },
+    ],
+    src: 'Sharing rules as reported in Dec 2026. Check <a href="https://one.google.com/about/plans" target="_blank" rel="noopener">Google One plans</a> before you charge anyone.',
+  },
+  icloud: {
+    name: "iCloud+",
+    maxMembers: 6,
+    limitText: "Apple Family Sharing holds you plus 5 others.",
+    plans: [
+      { id: "2tb", name: "2 TB", cap: 2 * GB_PER_TB, price: 199000 },
+      { id: "6tb", name: "6 TB", cap: 6 * GB_PER_TB, price: 599000 },
+      { id: "12tb", name: "12 TB", cap: 12 * GB_PER_TB, price: 1199000 },
+    ],
+    defaultPlan: "6tb",
+    benefits: [
+      { t: "Shared iCloud storage", d: "Photos, backups and iCloud Drive from one pool. Each Apple Account stays private.", w: "all" },
+      { t: "Private Relay", d: "Hides your IP address and browsing in Safari.", w: "all" },
+      { t: "Hide My Email", d: "Unlimited random addresses that forward to your inbox.", w: "all" },
+      { t: "Custom email domain", d: "Use your own domain with iCloud Mail, for you and family members.", w: "all" },
+      { t: "HomeKit Secure Video", d: "Encrypted recording for home security cameras. Unlimited cameras on 200 GB and above.", w: "all" },
+    ],
+    src: 'Prices from the 21 July 2026 Indonesia increase, before PPN. See <a href="https://support.apple.com/108783" target="_blank" rel="noopener">Share iCloud+ with your family</a>.',
+  },
+};
+
+const DEFAULT_MEMBERS = {
+  google: [
+    { name: "Me", value: 289, unit: "GB" },
+    { name: "Sister", value: 1, unit: "TB" },
+    { name: "Nadia", value: 1, unit: "TB" },
+  ],
+  icloud: [
+    { name: "Me", value: 120, unit: "GB" },
+    { name: "Sister", value: 640, unit: "GB" },
+  ],
+};
+
+const KEY = "patungan-storage-v1";
+let viewing = false;
+let brokenLink = false;
+let state = load();
+const shared = readShared();
+if (shared) { viewing = true; state = { ...load(), active: shared.p, [shared.p]: shared.data }; }
+
+/* Share links carry the split in the URL hash (#d=…): never sent to a server, no database needed */
+function b64urlEncode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ""; bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlDecode(str) {
+  const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+function encodeShare() {
+  const c = cur();
+  const payload = {
+    v: 1, p: state.active, pl: c.plan, pr: Number(c.price) || 0, mo: c.mode === "equal" ? "e" : "u", r: Number(c.round) || 1,
+    m: c.members.map((m) => [m.name, Number(m.value) || 0, m.unit === "TB" ? "T" : "G"]),
+  };
+  return b64urlEncode(JSON.stringify(payload));
+}
+function readShared() {
+  const match = location.hash.match(/^#d=([A-Za-z0-9_-]+)$/);
+  if (!match) return null;
+  try {
+    const d = JSON.parse(b64urlDecode(match[1]));
+    const P = PROVIDERS[d.p];
+    if (!P || !Array.isArray(d.m) || !d.m.length) throw new Error("shape");
+    const planOk = P.plans.some((x) => x.id === d.pl);
+    const price = Math.min(Math.max(0, Math.round(Number(d.pr) || 0)), 1e9);
+    return {
+      p: d.p,
+      data: {
+        plan: planOk ? d.pl : P.defaultPlan,
+        price,
+        mode: d.mo === "e" ? "equal" : "usage",
+        round: [1, 500, 1000].includes(Number(d.r)) ? Number(d.r) : 1000,
+        members: d.m.slice(0, P.maxMembers).map((x) => ({
+          name: String(x[0] ?? "").slice(0, 24),
+          value: Math.min(Math.max(0, Number(x[1]) || 0), 1e6),
+          unit: x[2] === "T" ? "TB" : "GB",
+        })),
+      },
+    };
+  } catch (e) {
+    brokenLink = true;
+    return null;
+  }
+}
+function shareURL() { return `${location.origin}${location.pathname}#d=${encodeShare()}`; }
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.google && s.icloud) return s;
+  } catch (e) {}
+  const mk = (p) => ({
+    plan: PROVIDERS[p].defaultPlan,
+    price: PROVIDERS[p].plans.find((x) => x.id === PROVIDERS[p].defaultPlan).price,
+    members: DEFAULT_MEMBERS[p].map((m) => ({ ...m })),
+    mode: "usage",
+    round: 1000,
+  });
+  return { active: "google", google: mk("google"), icloud: mk("icloud") };
+}
+function save() { if (viewing) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(n).toLocaleString("id-ID");
+const toGB = (m) => (Number(m.value) || 0) * (m.unit === "TB" ? GB_PER_TB : 1);
+const fmtSize = (gb) => gb >= GB_PER_TB ? `${+(gb / GB_PER_TB).toFixed(2)} TB` : `${+gb.toFixed(gb < 10 ? 1 : 0)} GB`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function cur() { return state[state.active]; }
+function prov() { return PROVIDERS[state.active]; }
+function plan() { return prov().plans.find((p) => p.id === cur().plan); }
+
+/* Split: exact shares, then round each, then hand the rounding gap to the heaviest users (never to "you" unless alone). */
+function split() {
+  const c = cur();
+  const price = Math.max(0, Number(c.price) || 0);
+  const gbs = c.members.map(toGB);
+  const used = gbs.reduce((a, b) => a + b, 0);
+  const n = c.members.length;
+  const useEqual = c.mode === "equal" || used === 0;
+  const exact = gbs.map((g) => (n === 0 ? 0 : useEqual ? price / n : (price * g) / used));
+  const step = Number(c.round) || 1;
+  let amounts = exact.map((x) => Math.round(x / step) * step);
+  let gap = price - amounts.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => i).filter((i) => i !== 0 || n === 1).sort((a, b) => exact[b] - exact[a]);
+  let k = 0;
+  const unit = step >= 1 ? step : 1;
+  while (Math.abs(gap) >= 1 && order.length && k < 1000) {
+    const i = order[k % order.length];
+    const d = Math.abs(gap) >= unit ? Math.sign(gap) * unit : gap;
+    if (amounts[i] + d >= 0) { amounts[i] += d; gap -= d; }
+    k++;
+  }
+  return { price, gbs, used, amounts, exact, useEqual };
+}
+
+function layerColor(i) {
+  if (i === 0) return "var(--tea-deep)";
+  return ["var(--tea)", "var(--tea-2)", "var(--tea-3)"][(i - 1) % 3];
+}
+
+function renderTabs() {
+  const tabs = $("tabs");
+  tabs.dataset.active = state.active;
+  tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.provider === state.active)));
+}
+
+function renderPlan() {
+  const c = cur();
+  $("plans").innerHTML = prov().plans.map((p) =>
+    `<button class="chip" data-plan="${p.id}" aria-pressed="${p.id === c.plan}">${p.name}<span>${p.name === fmtSize(p.cap) ? "" : fmtSize(p.cap) + " · "}Rp ${fmt(p.price)}</span></button>`
+  ).join("");
+  const priceEl = $("price");
+  if (document.activeElement !== priceEl) priceEl.value = fmt(c.price || 0);
+  $("cap-note").textContent = "Edit the price to match your actual bill.";
+}
+
+function renderMembers() {
+  const c = cur();
+  const p = prov();
+  $("members").innerHTML = c.members.map((m, i) => `
+    <li class="member" data-i="${i}">
+      <div class="namecell">
+        <input class="name" value="${esc(m.name)}" maxlength="24" aria-label="Member ${i + 1} name" data-f="name">
+        ${i === 0 ? '<span class="you">you</span>' : ""}
+      </div>
+      <div class="usage">
+        <input inputmode="decimal" value="${m.value}" aria-label="${esc(m.name)} storage used" data-f="value">
+        <select aria-label="Unit" data-f="unit">
+          <option ${m.unit === "GB" ? "selected" : ""}>GB</option>
+          <option ${m.unit === "TB" ? "selected" : ""}>TB</option>
+        </select>
+      </div>
+      <button class="icon-btn" data-remove="${i}" ${i === 0 ? "disabled" : ""} aria-label="Remove ${esc(m.name)}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </li>`).join("");
+  const full = c.members.length >= p.maxMembers;
+  $("add").disabled = full;
+  $("add").textContent = full ? `Family is full (${p.maxMembers} of ${p.maxMembers})` : "Add a member";
+  $("limit-hint").textContent = p.limitText + (full ? " Remove someone to add another." : ` ${p.maxMembers - c.members.length} seat${p.maxMembers - c.members.length === 1 ? "" : "s"} left.`);
+  $("members-count").textContent = `${c.members.length} of ${p.maxMembers} seats`;
+}
+
+function renderSegs() {
+  const c = cur();
+  $("mode").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === c.mode)));
+  $("round").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.v) === Number(c.round))));
+}
+
+function renderBenefits() {
+  const p = prov();
+  const label = { all: "Everyone", adult: "18+ only", owner: "Plan holder" };
+  $("benefits-title").textContent = `What the family gets with ${p.name}`;
+  $("benefits").innerHTML = p.benefits.map((b) =>
+    `<li><b>${b.t}</b><span class="who-gets ${b.w}">${label[b.w]}</span><p>${b.d}</p></li>`).join("");
+  $("benefits-src").innerHTML = p.src;
+}
+
+function renderResult() {
+  const c = cur();
+  const pl = plan();
+  const s = split();
+  const members = c.members;
+  const cap = pl.cap;
+  const over = s.used > cap;
+
+  // Headline
+  const you = s.amounts[0] ?? 0;
+  $("you-amount").textContent = fmt(you);
+  // Only compare with people who are actually paying something
+  const payers = s.amounts.map((a, i) => ({ a, i })).filter((x) => x.i > 0 && x.a > 0);
+  const others = payers.map((x) => x.a);
+  const cmp = $("compare");
+  if (members.length < 2) {
+    cmp.textContent = "Add the people you share with to split the bill.";
+  } else if (!others.length) {
+    cmp.textContent = "Enter how much storage the others use.";
+  } else {
+    const minOther = Math.min(...others);
+    const pct = s.price ? Math.round((you / s.price) * 100) : 0;
+    if (you < minOther) {
+      cmp.innerHTML = `<b>Lowest share</b> · ${pct}% of Rp ${fmt(s.price)}`;
+    } else if (you === minOther) {
+      cmp.innerHTML = `<b class="warn">Tied for lowest</b> · ${pct}% of Rp ${fmt(s.price)}`;
+    } else {
+      const lowest = members[payers[others.indexOf(minOther)].i].name || "Someone";
+      cmp.innerHTML = `<b class="warn">${esc(lowest)} pays less</b> · ${viewing ? esc(members[0].name || "the plan holder") + " uses" : "you use"} more storage`;
+    }
+  }
+
+  // Stacked bar: scale is the plan capacity (or total used, if over)
+  const scaleMax = Math.max(cap, s.used) || 1;
+  const pct = (gb) => (gb / scaleMax) * 100;
+  const bar = $("bar");
+  bar.innerHTML = members.map((m, i) => {
+    const w = s.gbs[i] > 0 ? Math.max(1.2, pct(s.gbs[i])) : 0;
+    return `<div class="seg-bar" data-i="${i}" style="width:${w}%;background:${layerColor(i)}"></div>`;
+  }).join("") + (cap - s.used > 0 ? `<div class="seg-bar free" data-free="1"></div>` : "");
+  hideTip();
+  bar.setAttribute("aria-label", `${fmtSize(s.used)} of ${fmtSize(cap)} used`);
+
+  // Axis: 0, nice steps, and capacity
+  const capTB = scaleMax / GB_PER_TB;
+  const steps = [0.25, 0.5, 1, 2, 5, 10];
+  const stepTB = steps.find((st) => capTB / st <= 5) || 10;
+  let axis = `<span class="t first" style="left:0">0</span>`;
+  for (let t = stepTB; t < capTB - stepTB * 0.4; t += stepTB) {
+    axis += `<span class="t" style="left:${pct(t * GB_PER_TB)}%">${+t.toFixed(2)}</span>`;
+  }
+  axis += `<span class="t last" style="left:100%">${fmtSize(scaleMax)}</span>`;
+  $("axis").innerHTML = axis;
+
+  // Legend: same order as the bar
+  const free = cap - s.used;
+  let rows = members.map((m, i) => {
+    const share = s.price ? Math.round((s.amounts[i] / s.price) * 100) : 0;
+    return `<li>
+      <span class="sw" style="background:${layerColor(i)}"></span>
+      <span class="who"><span class="nm">${esc(m.name || "Unnamed")}</span><span class="gb">${s.gbs[i] > 0 || s.useEqual ? `${fmtSize(s.gbs[i])} · ${share}% of the bill` : "No usage entered"}</span></span>
+      <span class="amt"><small>Rp</small>${fmt(s.amounts[i])}</span>
+    </li>`;
+  }).join("");
+  if (free > 0) rows += `<li class="free"><span class="sw"></span><span class="who"><span class="nm">Unused</span><span class="gb">${fmtSize(free)} free, not charged</span></span></li>`;
+  $("legend").innerHTML = rows;
+
+  // Alerts and hints
+  const alert = $("alert");
+  if (over) {
+    alert.textContent = `Usage adds up to ${fmtSize(s.used)}, more than the ${fmtSize(cap)} plan. Check the numbers or pick a bigger plan.`;
+    alert.classList.add("show");
+  } else if (!s.price) {
+    alert.textContent = "Enter the monthly price to see each share.";
+    alert.classList.add("show");
+  } else {
+    alert.classList.remove("show");
+  }
+  const sum = s.amounts.reduce((a, b) => a + b, 0);
+  $("mode-hint").textContent = s.useEqual && c.mode === "usage"
+    ? "No storage entered yet, so the bill is split equally for now."
+    : c.mode === "usage"
+      ? `Each person pays their share of the ${fmtSize(s.used)} actually used. Free space costs nobody extra. Shares add up to Rp ${fmt(sum)}.`
+      : `Everyone pays the same, whatever they store. Shares add up to Rp ${fmt(sum)}.`;
+
+  $("copy").disabled = !s.price || !members.length;
+  $("share").disabled = !viewing && (!s.price || !members.length);
+}
+
+/* Tooltip for bar segments: hover on pointer devices, tap on touch */
+function tipHTML(seg) {
+  const s = split();
+  if (seg.dataset.free) {
+    const free = plan().cap - s.used;
+    return `<b>Unused</b><span>${fmtSize(free)} free · not charged</span>`;
+  }
+  const i = Number(seg.dataset.i);
+  const m = cur().members[i];
+  const share = s.price ? Math.round((s.amounts[i] / s.price) * 100) : 0;
+  const used = s.used ? Math.round((s.gbs[i] / s.used) * 100) : 0;
+  return `<b>${esc(m.name || "Unnamed")}${i === 0 ? " (you)" : ""}</b><span>${fmtSize(s.gbs[i])} · ${used}% of used storage</span><br><span class="tip-amt">Rp ${fmt(s.amounts[i])}</span> <span>· ${share}% of the bill</span>`;
+}
+function showTip(seg) {
+  const tip = $("tip"), bar = $("bar"), wrap = bar.parentElement;
+  bar.querySelectorAll(".seg-bar").forEach((x) => x.classList.toggle("on", x === seg));
+  bar.classList.toggle("hovering", !seg.dataset.free);
+  tip.innerHTML = tipHTML(seg);
+  const wr = wrap.getBoundingClientRect(), sr = seg.getBoundingClientRect();
+  const center = sr.left + sr.width / 2 - wr.left;
+  const tw = tip.offsetWidth;
+  const left = Math.min(Math.max(0, center - tw / 2), wr.width - tw);
+  tip.style.left = left + "px";
+  tip.style.bottom = `calc(100% - ${bar.offsetTop - 8}px)`;
+  tip.style.setProperty("--arrow", Math.min(Math.max(12, center - left), tw - 12) + "px");
+  tip.classList.add("show");
+}
+function hideTip() {
+  $("tip").classList.remove("show");
+  $("bar").classList.remove("hovering");
+  $("bar").querySelectorAll(".seg-bar.on").forEach((x) => x.classList.remove("on"));
+}
+$("bar").addEventListener("pointerover", (e) => {
+  const seg = e.target.closest(".seg-bar");
+  if (seg && e.pointerType === "mouse") showTip(seg);
+});
+$("bar").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hideTip(); });
+$("bar").addEventListener("click", (e) => {
+  const seg = e.target.closest(".seg-bar"); if (!seg) return;
+  if (seg.classList.contains("on") && $("tip").classList.contains("show")) hideTip(); else showTip(seg);
+});
+document.addEventListener("click", (e) => { if (!e.target.closest("#bar")) hideTip(); });
+window.addEventListener("scroll", () => { if (matchMedia("(hover: none)").matches) hideTip(); }, { passive: true });
+
+function renderMode() {
+  document.body.classList.toggle("viewing", viewing);
+  $("shared").hidden = !viewing;
+  if (viewing) {
+    $("shared-plan").textContent = `${prov().name} ${plan().name} · Rp ${fmt(cur().price)}/mo · ${cur().members.length} people`;
+    $("you-label").textContent = `${cur().members[0]?.name || "Plan holder"} pays`;
+    $("share").textContent = "Make my own copy";
+    $("copy").hidden = true;
+  } else {
+    $("you-label").textContent = "You pay";
+    $("share").textContent = "Share link";
+    $("copy").hidden = false;
+  }
+}
+
+function render() {
+  renderMode(); renderTabs(); renderPlan(); renderMembers(); renderSegs(); renderBenefits(); renderResult();
+}
+
+function summaryText() {
+  const c = cur(); const s = split(); const pl = plan();
+  const lines = [`${prov().name} ${pl.name} · Rp ${fmt(s.price)}/bulan`];
+  lines.push(c.mode === "usage" ? `Dibagi sesuai pemakaian (${fmtSize(s.used)} terpakai)` : "Dibagi rata");
+  lines.push("");
+  c.members.forEach((m, i) => lines.push(`${m.name || "Unnamed"} (${fmtSize(s.gbs[i])}): Rp ${fmt(s.amounts[i])}`));
+  return lines.join("\n");
+}
+
+let toastT;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* Events */
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.active = b.dataset.provider; save(); render();
+});
+$("plans").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-plan]"); if (!b) return;
+  const p = prov().plans.find((x) => x.id === b.dataset.plan);
+  cur().plan = p.id; cur().price = p.price; save(); renderPlan(); renderResult();
+});
+$("price").addEventListener("input", (e) => {
+  const v = Number(e.target.value.replace(/\D/g, "")) || 0;
+  cur().price = v; save(); renderResult();
+});
+$("price").addEventListener("blur", (e) => { e.target.value = fmt(cur().price || 0); });
+$("price").addEventListener("focus", (e) => { e.target.select(); });
+
+$("members").addEventListener("input", (e) => {
+  const li = e.target.closest(".member"); if (!li) return;
+  const m = cur().members[Number(li.dataset.i)];
+  const f = e.target.dataset.f;
+  if (f === "name") m.name = e.target.value;
+  if (f === "value") m.value = e.target.value.replace(",", ".").replace(/[^\d.]/g, "");
+  if (f === "unit") m.unit = e.target.value;
+  save(); renderResult();
+});
+$("members").addEventListener("change", (e) => {
+  if (e.target.dataset.f === "unit") { cur().members[Number(e.target.closest(".member").dataset.i)].unit = e.target.value; save(); renderResult(); }
+});
+$("members").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-remove]"); if (!b) return;
+  cur().members.splice(Number(b.dataset.remove), 1); save(); renderMembers(); renderResult();
+});
+$("add").addEventListener("click", () => {
+  const c = cur(); if (c.members.length >= prov().maxMembers) return;
+  c.members.push({ name: `Member ${c.members.length + 1}`, value: 0, unit: "GB" });
+  save(); renderMembers(); renderResult();
+  const inputs = $("members").querySelectorAll(".name");
+  const last = inputs[inputs.length - 1]; last.focus(); last.select();
+});
+$("mode").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  cur().mode = b.dataset.v; save(); renderSegs(); renderResult();
+});
+$("round").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  cur().round = Number(b.dataset.v); save(); renderSegs(); renderResult();
+});
+$("copy").addEventListener("click", async () => {
+  const text = summaryText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Copied. Paste it in your family chat.");
+  } catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand && document.execCommand("copy"); ta.remove();
+    toast(ok ? "Copied. Paste it in your family chat." : "Couldn't copy. Select the amounts and copy them by hand.");
+  }
+});
+$("share").addEventListener("click", async () => {
+  if (viewing) {
+    const p = PROVIDERS[state.active].name;
+    if (!confirm(`Replace your saved ${p} split with this one? Your other tab stays as it is.`)) return;
+    const mine = load();
+    mine[state.active] = cur(); mine.active = state.active;
+    viewing = false; state = mine; save();
+    history.replaceState(null, "", location.pathname);
+    render(); window.scrollTo({ top: 0 });
+    toast("Saved. This is now your own copy to edit.");
+    return;
+  }
+  const url = shareURL();
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try { await navigator.share({ title: "Patungan storage", text: `${prov().name} ${plan().name} split`, url }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast("Link copied. Anyone with it sees this split, view only."); }
+  catch (e) { prompt("Copy this link:", url); }
+});
+window.addEventListener("hashchange", () => location.reload());
+
+render();
+if (brokenLink) {
+  history.replaceState(null, "", location.pathname);
+  toast("That share link is damaged, so your own split is shown instead.");
+}
+</script>
+</body>
+</html>
